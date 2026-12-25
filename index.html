@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Medicatiebeoordeling</title>
+<meta name="description" content="Prototype voor een medicatiebeoordeling volgens de STRIP, met zelfbedachte patiënten.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b3fb5'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/stijl.css">
+</head>
+<body>
+<header><div class="wrap"><b>Medicatiebeoordeling</b><button class="link" id="h-demo" data-a="demo">Voorbeeld</button><button class="link" id="h-list" data-a="home" hidden>Patiënten</button><button class="link" id="h-about" data-a="about">Bronnen en grenzen</button></div></header>
+<div class="warn"><div class="wrap">Prototype voor zelfbedachte patiënten. De regels zijn nog niet door een apotheker gecontroleerd. Voer geen gegevens van echte patiënten in.</div></div>
+<nav id="steps" aria-label="Stappen" hidden><div class="wrap"></div></nav>
+<section id="tour" aria-label="Rondleiding" hidden><div class="wrap"></div></section>
+<main class="wrap" id="app"><h1>Medicatiebeoordeling</h1><p class="soft">De app wordt geladen.</p></main>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="js/regels.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
