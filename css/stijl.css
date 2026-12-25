@@ -34,6 +34,7 @@ main{padding-block:28px 72px}
 #drop{border:2px dashed var(--line);border-radius:12px;padding:24px;display:grid;gap:12px}#drop.on{border-color:var(--blue);background:var(--tint)}#drop label{font-weight:400}
 button:disabled{opacity:.5;cursor:default}input[type=checkbox]{width:22px;min-height:22px;height:22px;margin:4px 0 0;accent-color:var(--fill)}
 .lees{display:grid;grid-template-columns:22px minmax(0,1fr);gap:14px;border-top:1px solid var(--line);padding-block:14px}.lees:first-child{border-top:0}.src{display:block;color:var(--soft);margin-top:4px;overflow-wrap:anywhere}.src+.err{display:block}.rest{overflow-wrap:anywhere;padding-left:20px;margin-top:8px}
+.ruw{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
 .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;padding:8px}.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--fill);color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{padding:8px 14px}.chips button[aria-pressed=true]{background:var(--fill);border-color:var(--fill);color:#fff}
 .find{position:relative}#sug{position:absolute;z-index:5;left:0;right:0;top:100%;margin-top:4px;background:var(--field);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0002;overflow:hidden}#sug button{display:block;width:100%;text-align:left;border:0;border-radius:0}#sug button:hover,#sug .on{background:var(--tint)}
@@ -49,4 +50,4 @@ dialog{border:0;border-radius:16px;padding:24px;max-width:min(640px,calc(100vw -
 #toast{position:fixed;bottom:16px;left:50%;translate:-50%;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:10px;z-index:9;max-width:calc(100vw - 24px)}#toast button{background:none;border:0;color:inherit;text-decoration:underline}
 @media(max-width:860px){.side{grid-template-columns:minmax(0,1fr);gap:20px}aside .in{position:static;border-right:0;border-bottom:1px solid var(--line);padding:0 0 14px}}
 @media(max-width:760px){.two,.hello{grid-template-columns:minmax(0,1fr);gap:28px}}
-@media(max-width:520px){.g3{grid-template-columns:minmax(0,1fr)}.med{grid-template-columns:minmax(0,1fr) auto}.med label,.med .wide{grid-column:1/-1;grid-row:2}}
+@media(max-width:520px){.g3,.g2.stapel{grid-template-columns:minmax(0,1fr)}.med{grid-template-columns:minmax(0,1fr) auto}.med label,.med .wide{grid-column:1/-1;grid-row:2}}

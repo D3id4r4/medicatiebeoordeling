@@ -26,7 +26,7 @@ Zoek in `js/regels.js` de regel met de juiste groep en zet de stofnaam erbij. Ee
 
 Invoer blijft in de browser van de gebruiker (localStorage). Er is geen server en geen tracking.
 
-Gekozen bestanden worden in de browser gelezen en niet verstuurd of bewaard. Schermafbeeldingen lezen werkt alleen in de online versie, niet na dubbelklikken op `index.html`. De tekstherkenning is [Tesseract.js](https://github.com/naptha/tesseract.js) 5.1.1 (Apache-2.0) en staat in `vendor/tesseract`.
+Gekozen bestanden worden in de browser gelezen en niet verstuurd of bewaard. De overgenomen gegevens, ook de anamnesetekst, staan wel in localStorage. Schermafbeeldingen lezen werkt alleen in de online versie, niet na dubbelklikken op `index.html`. De tekstherkenning is [Tesseract.js](https://github.com/naptha/tesseract.js) 5.1.1 (Apache-2.0) en staat in `vendor/tesseract`.
 
 ## Bronnen
 
