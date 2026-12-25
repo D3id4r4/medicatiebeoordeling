@@ -12,7 +12,7 @@ const KEY='medbeoordeling-v1',KEY2='medbeoordeling-v2';let canSave=true,mem=[];
 function load(){if(!canSave)return mem;try{const j=localStorage.getItem(KEY2);if(j){const l=JSON.parse(j);if(Array.isArray(l))return mem=l.map(clean)}else{const o=localStorage.getItem(KEY);if(o){const p=clean(JSON.parse(o));p.label=p.label||'Patiënt 1';p.at=Date.now();store([p]);return mem}}return mem=[]}catch{return mem}}
 function store(l){mem=l;try{localStorage.setItem(KEY2,JSON.stringify(l));localStorage.removeItem(KEY)}catch{if(canSave){canSave=false;toast('Opslaan lukt niet in deze browser. Je invoer verdwijnt als je de pagina sluit.')}}}
 const nextLabel=()=>'Patiënt '+(1+Math.max(0,...load().map(p=>+(/^Patiënt (\d+)$/.exec(p.label)?.[1]||0))));
-let S={mode:'own',step:-1,own:fresh(),demo:null,tour:true};
+let S={mode:'own',step:-1,own:fresh(),demo:null,tour:true,imp:null};
 const clean=o=>{const f=fresh();if(!o||typeof o!=='object')return f;for(const k in f){const v=o[k];if(v==null)continue;if(Array.isArray(f[k])?Array.isArray(v):typeof v===typeof f[k])f[k]=v}return f};
 const P=()=>S.mode==='demo'?S.demo:S.own;
 const save=()=>{if(S.mode==='demo')return;const l=load().slice(),o=S.own,i=l.findIndex(p=>p.pid===o.pid);if(i<0&&!hasOwn())return;o.label=o.label.trim()?o.label:nextLabel();o.at=Date.now();i<0?l.push(o):l[i]=o;store(l)};
@@ -91,11 +91,43 @@ return l.length?`<div class="row" style="justify-content:space-between"><h1>Mijn
 <ul class="pts" style="margin-top:20px">${l.map(p=>`<li><div><b style="font-weight:600">${e(p.label)}</b><br><span class="soft sm">${e(who(p))}, ${p.meds.length} ${p.meds.length===1?'middel':'middelen'}, bijgewerkt op ${day(p.at)}</span></div><button id="op-${e(p.pid)}" data-a="open" data-v="${e(p.pid)}" aria-label="${e(p.label)} openen">Openen</button><button class="link" id="rm-${e(p.pid)}" data-a="remove" data-v="${e(p.pid)}" aria-label="${e(p.label)} verwijderen">Verwijder</button></li>`).join('')}</ul><p class="soft sm" style="margin:16px 0">Alles staat alleen in deze browser. Wis je de browsergegevens, dan zijn de patiënten weg.</p><button class="link" id="h-new" data-a="askwipe" style="padding-left:0">Alle patiënten wissen</button>`
 :`<section class="hello"><div><h1>Beoordeel medicatie in vijf stappen</h1><p>Voer een zelfbedachte patiënt in. De app begeleidt je volgens de STRIP-methode en geeft signalen met de bron erbij.</p><div class="row"><button class="main" id="b-start" data-a="fresh">Direct beginnen</button><button id="b-demo" data-a="demo">Bekijk het voorbeeld</button></div><p class="soft sm" style="margin-bottom:0">Je invoer blijft in deze browser en wordt niet verstuurd.</p></div>${path}</section>`};
 
+/* ---------- Bestand inlezen: keuze, bestanden, controle. Pas na de controle wordt er een patiënt gemaakt ---------- */
+const imp=(stage,x={})=>({stage,files:[],text:'',busy:false,d:null,...x});
+const isrc=(o,no='Niet gevonden')=>`<span class="src sm">${o.src?'Uit: '+e(o.src.length>180?o.src.slice(0,180)+'…':o.src):no}</span>${o.why?`<span class="err">${e(o.why)}</span>`:''}`;
+const iinp=(path,lab,x='')=>`<label>${lab}<input id="i-${path.replace(/\./g,'-')}" data-i="${path}" value="${e(get(S.imp,path))}" autocomplete="off" ${x}></label>`;
+const isel=(path,lab,opts)=>`<label>${lab}<select id="i-${path.replace(/\./g,'-')}" data-i="${path}">${opts.map(([a,b])=>`<option value="${a}"${a===get(S.imp,path)?' selected':''}>${b}</option>`).join('')}</select></label>`;
+const tick=(path,lab)=>`<input type="checkbox" id="i-${path.replace(/\./g,'-')}" data-i="${path}" aria-label="${e(lab)}" ${get(S.imp,path)?'checked':''}>`;
+const fileList=()=>S.imp.files.map((f,i)=>`<li><div><b style="font-weight:600">${e(f.name)}</b><br><span class="${f.err?'err':'soft sm'}">${e(f.err||f.note||f.say)}</span></div>${f.busy?'':`<button class="link" data-a="delfile" data-v="${i}" aria-label="${e(f.name)} verwijderen">Verwijder</button>`}</li>`).join('');
+const I={
+kies:()=>`<h1>Hoe wil je beginnen?</h1><div class="keuze"><button id="k-zelf" data-a="own"><b>Zelf invullen</b><span class="soft">Je vult de gegevens, medicatie en aandoeningen zelf in.</span></button><button id="k-lees" data-a="upload"><b>Bestand inlezen</b><span class="soft">Kies een Word-bestand of schermafbeelding. De app vult de gegevens in en jij controleert ze.</span></button></div>`,
+upload:()=>`<h1>Bestand inlezen</h1><div class="stackv" style="margin-top:20px;max-width:760px"><div class="warn note"><b>Alleen verzonnen patiënten</b><p>Kies geen echt dossier, ook niet als de naam eraf is.</p></div>
+<div id="drop"><label for="file"><b>Kies bestanden</b> of sleep ze hierheen<br><span class="soft sm">Word (.docx), schermafbeelding (.png of .jpg) of tekst (.txt). Een schermafbeelding plakken met Ctrl+V kan ook.</span></label><input type="file" id="file" multiple accept=".docx,.txt,.png,.jpg,.jpeg,.webp,.bmp,image/png,image/jpeg"></div>
+<ul class="pts" id="files" aria-live="polite">${fileList()}</ul>
+<label>Of plak hier tekst<textarea id="i-text" data-i="text">${e(S.imp.text)}</textarea></label>
+<p class="soft sm">De app leest alles in je browser. Bestanden worden niet verstuurd en niet bewaard. Bij de eerste afbeelding wordt de tekstherkenning geladen (7 MB).</p>
+<div class="foot" style="margin-top:0"><button data-a="fresh" id="k-terug">Terug</button><button class="main" id="k-verder" data-a="lees">Gegevens zoeken</button></div></div>`,
+controle:()=>{const d=S.imp.d,nm=d.meds.length+d.cond.length+d.other.length+Object.values(d.f).filter(x=>x.src).length;
+return`<h1>Controleer de gegevens</h1><p class="soft" style="margin:8px 0 20px">Bij elk gegeven staat de regel waar het uit komt. Pas aan wat niet klopt en haal het vinkje weg bij wat niet mee moet.</p>
+<div class="note"><b>${nm?'Vergelijk alles met het origineel':'Er zijn geen gegevens gevonden'}</b><p>${nm?'De app kan iets verkeerd lezen of missen'+(S.imp.files.some(f=>f.ocr)?', zeker bij een schermafbeelding: let extra op cijfers en komma’s':'')+'. Er is nog niets opgeslagen.':'Kies een ander bestand, of ga verder en vul de gegevens zelf in.'}</p></div>
+<div class="two"><div><section class="sec"><h2>Patiënt en metingen</h2>${[['age','Leeftijd'],['egfr','eGFR (ml/min)'],['pols','Pols (per min)'],['sys','Bovendruk (mmHg)'],['dia','Onderdruk (mmHg)']].map(([k,t])=>`<div>${iinp(`d.f.${k}.v`,t,'inputmode="decimal"')}${isrc(d.f[k])}</div>`).join('')}<div>${isel('d.f.sex.v','Geslacht',[['','Kies'],['Vrouw','Vrouw'],['Man','Man'],['Anders','Anders']])}${isrc(d.f.sex)}</div><div>${iinp('d.f.lab.v','Andere labwaarden')}${isrc(d.f.lab)}</div></section>
+<section class="sec"><h2>Situatie</h2>${[['val','Valrisico of eerder gevallen?'],['cog','Cognitie achteruit, suf of delier?'],['lev','Levensverwachting korter dan een jaar?']].map(([k,t])=>`<div>${isel(`d.sit.${k}.v`,t,[['','Onbekend'],['ja','Ja'],['nee','Nee']])}${isrc(d.sit[k])}</div>`).join('')}</section></div>
+<div><section class="sec"><h2>Medicatie (${d.meds.length})</h2><datalist id="dl">${D.map(x=>`<option value="${e(x.n)}">`).join('')}</datalist><div>${d.meds.map((m,i)=>`<div class="lees">${tick(`d.meds.${i}.on`,m.n+' overnemen')}<div><div class="g2">${iinp(`d.meds.${i}.n`,'Middel','list="dl" data-r="1"')}${iinp(`d.meds.${i}.dose`,'Sterkte en gebruik')}</div>${isrc(m,'Zelf toegevoegd')}${info(m)?'':'<span class="tag o">niet gecontroleerd</span>'}</div></div>`).join('')||'<p class="empty">Geen medicatie gevonden.</p>'}</div><div><button id="i-addmed" data-a="iadd">Middel toevoegen</button></div></section>
+<section class="sec"><h2>Aandoeningen</h2><div>${d.cond.map((c,i)=>`<div class="lees">${tick(`d.cond.${i}.on`,condName(c.k)+' overnemen')}<div><b style="font-weight:600">${condName(c.k)}</b>${isrc(c)}</div></div>`).join('')}${d.other.map((c,i)=>`<div class="lees">${tick(`d.other.${i}.on`,c.v+' overnemen')}<div>${iinp(`d.other.${i}.v`,'Andere aandoening')}${isrc(c)}</div></div>`).join('')}${d.cond.length+d.other.length?'':'<p class="empty">Geen aandoeningen gevonden.</p>'}</div></section>
+${d.rest.length?`<section class="sec"><details><summary>Niet verwerkte regels (${d.rest.length})</summary><ul class="rest sm">${d.rest.slice(0,300).map(x=>`<li>${e(x)}</li>`).join('')}</ul></details></section>`:''}</div></div>
+<div class="foot"><button id="k-terug" data-a="upload">Terug naar bestanden</button><button class="main" id="k-over" data-a="overnemen">Klopt, overnemen</button></div>`}};
+function files(){const u=$('#files');if(u)u.innerHTML=fileList();const b=$('#k-verder');if(b)b.disabled=S.imp.files.some(f=>f.busy)}
+/* Eén voor één, want de tekstherkenning kan maar één afbeelding tegelijk aan. */
+let rij=Promise.resolve();
+function takeFiles(l){const me=S.imp;for(const f of l){const o={name:f.name||'Geplakte afbeelding',say:'wacht',busy:true,text:''};me.files.push(o);
+  rij=rij.then(async()=>{if(S.imp!==me)return;const say=t=>{o.say=t;if(S.imp===me)files()};
+    try{const r=await readFile(f,say);o.text=r.text;o.ocr=r.ocr;o.note=r.note;o.say=r.text.trim()?'Gelezen':'';if(!r.text.trim())o.err='Er is geen tekst gevonden in dit bestand.'}catch(x){o.err=x.message}
+    o.busy=false;if(S.imp===me)files()})}files()}
+
 function draw(top){if(S.step>=0&&sync(P()))save();const f=document.activeElement?.id,y=scrollY,on=S.step>=0;
-  $('#steps').hidden=!on;$('#tour').hidden=!(on&&S.mode==='demo');$('#h-list').hidden=!on;
+  $('#steps').hidden=!on;$('#tour').hidden=!(on&&S.mode==='demo');$('#h-list').hidden=!on&&!S.imp;
   if(on)$('#steps .wrap').innerHTML=NAMES.map((n,i)=>`<button id="s-${i}" data-a="go" data-v="${i}" ${i===S.step?'aria-current="step"':''}>${n}</button>`).join('');
   if(S.mode==='demo'&&on)$('#tour .wrap').innerHTML=`<p><b>Voorbeeld.</b> ${S.tour?TOUR[S.step]:'Je bekijkt een verzonnen patiënt.'}</p><div class="row">${S.tour?`<button id="tr-next" data-a="${S.step<5?'go':'start'}" data-v="${S.step+1}">${S.step<5?'Volgende stap':'Zelf beginnen'}</button>`:''}${S.step<5||!S.tour?'<button class="link" id="tr-skip" data-a="start">Overslaan en zelf beginnen</button>':''}</div>`;
-  app.innerHTML=on?V[S.step]():hello();
+  if(on)S.imp=null;app.innerHTML=on?V[S.step]():S.imp?I[S.imp.stage]():hello();if(S.imp?.stage==='upload')files();
   if(top){scrollTo(0,0);const c=$('#steps [aria-current]');if(c)c.parentNode.scrollLeft=c.offsetLeft-c.parentNode.offsetLeft-60;const h=app.querySelector('h1');h.tabIndex=-1;h.style.outline='none';h.focus({preventScroll:true})}else{if(f)document.getElementById(f)?.focus({preventScroll:true});scrollTo(0,y)}}
 let undo=null,tt;
 function toast(t,u){undo=u||null;const x=$('#toast');x.innerHTML=`<span>${e(t)}</span>${u?'<button id="b-undo" data-a="undo">Ongedaan maken</button>':'<button data-a="hush" aria-label="Melding sluiten">Sluit</button>'}`;x.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{x.hidden=true},8000)}
@@ -130,8 +162,17 @@ const newProb=(key,type,title,detail='')=>({id:nid('p'),key,type,title,detail,pr
 const A={
  go:v=>{S.step=+v;draw(true)},
  start:()=>{if(hasOwn()){S.mode='own';S.step=0;draw(true)}else A.fresh()},
- fresh:()=>{S.mode='own';S.own=fresh();S.own.label=nextLabel();S.step=0;undo=null;draw(true)},
- home:()=>{S.mode='own';S.step=-1;undo=null;$('#toast').hidden=true;draw(true)},
+ fresh:()=>{S.mode='own';S.step=-1;S.imp=imp('kies');undo=null;$('#toast').hidden=true;draw(true)},
+ own:()=>{S.imp=null;S.mode='own';S.own=fresh();S.own.label=nextLabel();S.step=0;undo=null;draw(true)},
+ upload:()=>{if(S.imp.stage==='kies')S.imp=imp('upload');S.imp.stage='upload';draw(true)},
+ delfile:v=>{S.imp.files.splice(+v,1);files()},
+ lees:()=>{const m=S.imp,t=[...m.files.map(f=>f.text),m.text].filter(x=>x&&x.trim());if(m.files.some(f=>f.busy))return;if(!t.length){toast('Kies eerst een bestand of plak tekst.');return}
+  const d=lees(t.join('\n\n'));for(const k of['age','sex','egfr','pols','sys','dia','lab'])d.f[k]??={v:'',src:'',why:''};for(const k of['val','cog','lev'])d.sit[k]??={v:'',src:'',why:''};m.d=d;m.stage='controle';draw(true)},
+ iadd:()=>{const l=S.imp.d.meds;l.push({n:'',dose:'',src:'',why:'',on:true});draw();$(`#i-d-meds-${l.length-1}-n`).focus()},
+ overnemen:()=>{const d=S.imp.d,p=fresh();S.mode='own';S.own=p;p.label=nextLabel();for(const k in d.f)p[k]=d.f[k].v.trim();for(const k in d.sit)p[k]=d.sit[k].v;
+  p.meds=d.meds.filter(m=>m.on&&m.n.trim()).map(m=>({id:nid('m'),n:info(m)?.n||m.n.trim(),dose:m.dose.trim(),ind:'',use:'',note:''}));p.cond=d.cond.filter(c=>c.on).map(c=>c.k);p.other=d.other.filter(c=>c.on&&c.v.trim()).map(c=>c.v.trim()).join(', ');
+  S.imp=null;S.step=0;undo=null;save();draw(true);toast('Overgenomen. Je kunt alles hier nog aanpassen.')},
+ home:()=>{S.imp=null;S.mode='own';S.step=-1;undo=null;$('#toast').hidden=true;draw(true)},
  open:v=>{const p=load().find(x=>x.pid===v);if(!p)return draw();S.mode='own';S.own=p;S.step=0;undo=null;draw(true)},
  remove:v=>{const l=load(),x=l.find(p=>p.pid===v);if(!x)return draw();store(l.filter(p=>p!==x));if(S.own.pid===v)S.own=fresh();draw();toast(x.label+' verwijderd',()=>{store([...load(),x])})},
  demo:()=>{S.mode='demo';S.demo=example();S.tour=true;S.step=0;draw(true)},
@@ -149,17 +190,22 @@ const A={
  undo:()=>{undo?.();undo=null;$('#toast').hidden=true;if(S.step>=0)save();draw()},
  hush:()=>{$('#toast').hidden=true},
  askwipe:()=>{dlg.innerHTML='<div class="stackv"><h2 id="dlg-t">Alle patiënten wissen?</h2><p>Alle patiënten en behandelplannen verdwijnen uit deze browser. Dit kun je niet terugdraaien.</p><div class="row"><button class="main" data-a="wipe">Wissen</button><button data-a="close">Bewaren</button></div></div>';dlg.showModal()},
- wipe:()=>{dlg.close();S.own=fresh();undo=null;$('#toast').hidden=true;store([]);S.mode='own';S.step=-1;draw(true)},
+ wipe:()=>{dlg.close();S.own=fresh();undo=null;$('#toast').hidden=true;store([]);S.imp=null;S.mode='own';S.step=-1;draw(true)},
  close:()=>dlg.close(),
  about:()=>{dlg.innerHTML=`<div class="stackv"><h2 id="dlg-t">Bronnen en grenzen</h2><ul><li><a href="${STRIP}">STRIP</a>: de vijf stappen. Bijlage bij de multidisciplinaire richtlijn Polyfarmacie bij ouderen.</li><li><a href="${STOP}">STOP-NL V2 (2026)</a>: zeven signalen (A4, B1, C5, E1, E7, E9 en G1), in eigen woorden. De criteria zijn geen absolute verboden.</li><li><a href="${ACB}">ACB-schaal 2012</a>: de scores voor anticholinerge belasting. STOP-NL verwijst zelf naar acbcalc.com, waar scores kunnen afwijken.</li><li><a href="${NHG}">NHG-richtlijnen</a>: om zelf na te gaan of een aandoening goed wordt behandeld.</li></ul><p>De indeling van ${D.length} geneesmiddelen in groepen is voor dit prototype gemaakt en moet nog door een apotheker worden gecontroleerd. De KNMP Kennisbank en de G-Standaard zijn niet gebruikt.</p><p>De app is niet getoetst als medisch hulpmiddel en niet bedoeld voor beslissingen over echte patiënten.</p><div><button class="main" data-a="close">Sluiten</button></div></div>`;dlg.showModal()},
  word:()=>{const n=(P().label||'voorbeeld').replace(/[^\p{L}\d _-]/gu,'').trim()||'patient',u=URL.createObjectURL(docx(summary())),l=document.createElement('a');l.href=u;l.download=`Medicatiebeoordeling ${n}.docx`;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)},
  copy:async()=>{try{await navigator.clipboard.writeText(summary());toast('Samenvatting gekopieerd')}catch{const r=document.createRange();r.selectNodeContents($('#sum'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Kopiëren is geblokkeerd. De tekst is geselecteerd, kopieer die zelf.')}}
 };
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v,b.dataset.k);else if(!ev.target.closest('.find')&&$('#sug'))$('#sug').hidden=true});
-document.addEventListener('input',ev=>{const t=ev.target;if(t.id==='find')return sug();
+document.addEventListener('input',ev=>{const t=ev.target;if(t.id==='find')return sug();if(t.dataset.i&&S.imp){put(S.imp,t.dataset.i,t.type==='checkbox'?t.checked:t.value);return}
   if(t.dataset.b){put(P(),t.dataset.b,t.value);save();const k=t.dataset.num;if(k&&$('#e-'+k).textContent&&(!t.value||val(P(),k)!==null))$('#e-'+k).textContent='';if($('#sum'))$('#sum').textContent=summary()}
   else if(t.dataset.why!=null){(P().sig[t.dataset.why]??={s:'no'}).why=t.value;save()}});
-document.addEventListener('change',ev=>{const t=ev.target,k=t.dataset.num;if(k)$('#e-'+k).textContent=t.value&&val(P(),k)===null?errT(k):'';if(t.dataset.treat!=null){P().treat[t.dataset.treat]=t.value;save();draw()}if(t.dataset.r)draw()});
+document.addEventListener('change',ev=>{const t=ev.target,k=t.dataset.num;if(t.id==='file'&&S.imp){takeFiles([...t.files]);t.value='';return}if(k)$('#e-'+k).textContent=t.value&&val(P(),k)===null?errT(k):'';if(t.dataset.treat!=null){P().treat[t.dataset.treat]=t.value;save();draw()}if(t.dataset.r)draw()});
+const inUp=()=>S.imp?.stage==='upload';
+document.addEventListener('dragover',ev=>{if(inUp()){ev.preventDefault();$('#drop').classList.add('on')}});
+document.addEventListener('dragleave',ev=>{if(inUp()&&!ev.relatedTarget)$('#drop').classList.remove('on')});
+document.addEventListener('drop',ev=>{if(inUp()){ev.preventDefault();$('#drop').classList.remove('on');takeFiles([...ev.dataTransfer.files])}});
+document.addEventListener('paste',ev=>{const l=[...(ev.clipboardData?.files||[])];if(inUp()&&l.length){ev.preventDefault();takeFiles(l)}});
 document.addEventListener('keydown',ev=>{if(ev.target.id==='np-title'&&ev.key==='Enter')return A.addprob();if(ev.target.id!=='find'||!hits.length)return;
   if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();hi=(hi+(ev.key==='ArrowDown'?1:-1)+hits.length)%hits.length;show()}
   else if(ev.key==='Enter'&&!$('#sug').hidden){ev.preventDefault();pick(hi)}else if(ev.key==='Escape')$('#sug').hidden=true});

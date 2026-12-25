@@ -15,6 +15,7 @@ Dubbelklik op `index.html`. Er is geen installatie nodig.
 | `index.html` | De pagina |
 | `css/stijl.css` | Kleuren en opmaak |
 | `js/regels.js` | Geneesmiddelen, ACB-scores, bronnen en signaalregels |
+| `js/inlezen.js` | Tekst uit Word en afbeeldingen halen en daar gegevens in zoeken |
 | `js/app.js` | Schermen, opslag en Word-bestand |
 
 ## Een middel toevoegen
@@ -24,6 +25,8 @@ Zoek in `js/regels.js` de regel met de juiste groep en zet de stofnaam erbij. Ee
 ## Gegevens
 
 Invoer blijft in de browser van de gebruiker (localStorage). Er is geen server en geen tracking.
+
+Gekozen bestanden worden in de browser gelezen en niet verstuurd of bewaard. Schermafbeeldingen lezen werkt alleen in de online versie, niet na dubbelklikken op `index.html`. De tekstherkenning is [Tesseract.js](https://github.com/naptha/tesseract.js) 5.1.1 (Apache-2.0) en staat in `vendor/tesseract`.
 
 ## Bronnen
 
