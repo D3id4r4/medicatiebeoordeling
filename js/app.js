@@ -62,15 +62,21 @@ const V=[
 const WHO=['Huisarts','Apotheker','Specialist','Praktijkondersteuner','Patiënt'];
 const probBtn=(key,t)=>{const on=P().prob.some(x=>x.key===key);return`<button id="pb-${e(key.replace(/\W/g,'-'))}" class="${on?'main':''}" data-a="keyprob" data-k="${e(key)}" aria-pressed="${on}">${on?'Toegevoegd':t}</button>`};
 const live=p=>new Set(signals(p).map(s=>s.key));
+/* Komt er bij een overgenomen signaal een middel bij of gaat er een af, dan verhuist het punt in het plan mee naar het nieuwe signaal. Een signaal dat 'niet relevant' was, wordt wel opnieuw voorgelegd. */
+function sync(p){const sg=signals(p),l=new Set(sg.map(s=>s.key));let ch=false;
+  for(const x of p.prob){if(!x.key||l.has(x.key)||p.sig[x.key]?.s!=='yes')continue;
+    const[code,ids]=x.key.split(':'),a=ids.split('+'),n=sg.find(s=>{const b=s.meds.map(m=>m.id);return s.code===code&&!p.sig[s.key]?.s&&(a.every(i=>b.includes(i))||b.every(i=>a.includes(i)))});
+    if(!n)continue;p.sig[n.key]=p.sig[x.key];delete p.sig[x.key];Object.assign(x,{key:n.key,title:n.title,detail:n.why,upd:true});ch=true}
+  return ch}
 function stale(x,p,l){if(!x.key)return false;if(x.key.startsWith('ind:'))return!p.meds.some(m=>'ind:'+m.id===x.key);if(x.key.startsWith('cond:'))return!allCond(p).includes(x.key.slice(5));return!l.has(x.key)}
-function probs(f,del){const p=P(),l=live(p);return p.prob.length?`<div class="stackv">${p.prob.map((x,i)=>`<article class="card"><div class="row" style="justify-content:space-between;align-items:start"><div style="flex:1"><h3>${e(x.title)}</h3>${x.detail?`<p class="soft sm">${e(x.detail)}</p>`:''}</div>${x.prio&&!del?`<span class="tag">${e(x.prio)}</span>`:''}</div>${stale(x,p,l)?'<p class="err">De gegevens zijn gewijzigd. De aanleiding voor dit punt geldt niet meer.</p>':''}${f(x,i)}${del?`<div><button class="link" id="dp-${x.id}" data-a="delprob" data-v="${x.id}">Verwijder uit plan</button></div>`:''}</article>`).join('')}</div>`:`<p class="empty">Er staan nog geen problemen in het plan. Neem bij Analyse een signaal over of voeg zelf een probleem toe.</p>`}
+function probs(f,del){const p=P(),l=live(p);return p.prob.length?`<div class="stackv">${p.prob.map((x,i)=>`<article class="card"><div class="row" style="justify-content:space-between;align-items:start"><div style="flex:1"><h3>${e(x.title)}</h3>${x.detail?`<p class="soft sm">${e(x.detail)}</p>`:''}</div>${x.prio&&!del?`<span class="tag">${e(x.prio)}</span>`:''}</div>${stale(x,p,l)?'<p class="err">De gegevens zijn gewijzigd. De aanleiding voor dit punt geldt niet meer.</p>':x.upd?`<div class="row"><p class="err">De middelen bij dit punt zijn gewijzigd. Controleer of het plan nog klopt.</p><button id="ok-${x.id}" data-a="okprob" data-v="${x.id}">Gecontroleerd</button></div>`:''}${f(x,i)}${del?`<div><button class="link" id="dp-${x.id}" data-a="delprob" data-v="${x.id}">Verwijder uit plan</button></div>`:''}</article>`).join('')}</div>`:`<p class="empty">Er staan nog geen problemen in het plan. Neem bij Analyse een signaal over of voeg zelf een probleem toe.</p>`}
 function summary(){const p=P(),L=[],b=(t,a)=>{L.push(t);a.length?a.forEach(x=>L.push('- '+x)):L.push('- Niet ingevuld');L.push('')};
   L.push('MEDICATIEBEOORDELING',(p.label?p.label+': ':'')+who(p)+(S.mode==='demo'?' (voorbeeld)':' (zelfbedachte patiënt)'),'');
   b('Medicatie',p.meds.map(m=>[cap(m.n),m.dose].filter(Boolean).join(' ')+(m.use&&m.use!=='Zoals voorgeschreven'?`. ${m.use}`:'')+(m.note?` (${m.note})`:'')+(info(m)?'':' [niet gecontroleerd door de app]')));
   b('Aandoeningen',allCond(p).map(condName));b('Metingen en situatie',facts(p));
   const q=Q.filter(([k])=>p.q[k]).map(([k,t])=>`${t} ${p.q[k]}`);if(q.length)b('Anamnese',q);
   const l=live(p);L.push('Behandelplan');if(!p.prob.length)L.push('- Geen problemen opgenomen');
-  p.prob.forEach((x,i)=>{L.push(`${i+1}. ${x.title} (${x.type})`);[['Prioriteit',x.prio],['Doel',x.goal],['Interventie',x.act],['Uitvoering',x.who],['Besluit patiënt',x.dec],['Afspraak',x.note],['Controle',x.dec==='Niet akkoord'?'':[x.check,x.when,x.by].filter(Boolean).join(', ')]].forEach(([a,v])=>v&&L.push(`   ${a}: ${v}`));if(stale(x,p,l))L.push('   Let op: de aanleiding geldt niet meer door gewijzigde gegevens.')});L.push('');
+  p.prob.forEach((x,i)=>{L.push(`${i+1}. ${x.title} (${x.type})`);[['Prioriteit',x.prio],['Doel',x.goal],['Interventie',x.act],['Uitvoering',x.who],['Besluit patiënt',x.dec],['Afspraak',x.note],['Controle',x.dec==='Niet akkoord'?'':[x.check,x.when,x.by].filter(Boolean).join(', ')]].forEach(([a,v])=>v&&L.push(`   ${a}: ${v}`));if(stale(x,p,l))L.push('   Let op: de aanleiding geldt niet meer door gewijzigde gegevens.');else if(x.upd)L.push('   Let op: de middelen bij dit punt zijn gewijzigd. Controleer of het plan nog klopt.')});L.push('');
   const sg=signals(p),no=sg.filter(s=>p.sig[s.key]?.s==='no'),op=sg.filter(s=>!p.sig[s.key]?.s);
   if(no.length)b('Signalen niet overgenomen',no.map(s=>`${s.title}: ${p.sig[s.key].why||'geen reden ingevuld'}`));
   if(op.length)b('Signalen nog niet beoordeeld',op.map(s=>s.title));
@@ -85,7 +91,7 @@ return l.length?`<div class="row" style="justify-content:space-between"><h1>Mijn
 <ul class="pts" style="margin-top:20px">${l.map(p=>`<li><div><b style="font-weight:600">${e(p.label)}</b><br><span class="soft sm">${e(who(p))}, ${p.meds.length} ${p.meds.length===1?'middel':'middelen'}, bijgewerkt op ${day(p.at)}</span></div><button id="op-${e(p.pid)}" data-a="open" data-v="${e(p.pid)}" aria-label="${e(p.label)} openen">Openen</button><button class="link" id="rm-${e(p.pid)}" data-a="remove" data-v="${e(p.pid)}" aria-label="${e(p.label)} verwijderen">Verwijder</button></li>`).join('')}</ul><p class="soft sm" style="margin:16px 0">Alles staat alleen in deze browser. Wis je de browsergegevens, dan zijn de patiënten weg.</p><button class="link" id="h-new" data-a="askwipe" style="padding-left:0">Alle patiënten wissen</button>`
 :`<section class="hello"><div><h1>Beoordeel medicatie in vijf stappen</h1><p>Voer een zelfbedachte patiënt in. De app begeleidt je volgens de STRIP-methode en geeft signalen met de bron erbij.</p><div class="row"><button class="main" id="b-start" data-a="fresh">Direct beginnen</button><button id="b-demo" data-a="demo">Bekijk het voorbeeld</button></div><p class="soft sm" style="margin-bottom:0">Je invoer blijft in deze browser en wordt niet verstuurd.</p></div>${path}</section>`};
 
-function draw(top){const f=document.activeElement?.id,y=scrollY,on=S.step>=0;
+function draw(top){if(S.step>=0&&sync(P()))save();const f=document.activeElement?.id,y=scrollY,on=S.step>=0;
   $('#steps').hidden=!on;$('#tour').hidden=!(on&&S.mode==='demo');$('#h-list').hidden=!on;
   if(on)$('#steps .wrap').innerHTML=NAMES.map((n,i)=>`<button id="s-${i}" data-a="go" data-v="${i}" ${i===S.step?'aria-current="step"':''}>${n}</button>`).join('');
   if(S.mode==='demo'&&on)$('#tour .wrap').innerHTML=`<p><b>Voorbeeld.</b> ${S.tour?TOUR[S.step]:'Je bekijkt een verzonnen patiënt.'}</p><div class="row">${S.tour?`<button id="tr-next" data-a="${S.step<5?'go':'start'}" data-v="${S.step+1}">${S.step<5?'Volgende stap':'Zelf beginnen'}</button>`:''}${S.step<5||!S.tour?'<button class="link" id="tr-skip" data-a="start">Overslaan en zelf beginnen</button>':''}</div>`;
@@ -134,6 +140,7 @@ const A={
  pick:v=>pick(+v),
  delmed:v=>{const u=back(),p=P(),m=p.meds.find(x=>x.id===v);p.meds=p.meds.filter(x=>x!==m);save();draw();$('#find').focus({preventScroll:true});toast(cap(m.n)+' verwijderd',u)},
  delprob:v=>{const u=back(),p=P(),x=p.prob.find(q=>q.id===v);p.prob=p.prob.filter(q=>q!==x);if(x.key)delete p.sig[x.key];save();draw();toast('Probleem verwijderd',u)},
+ okprob:v=>{const x=P().prob.find(q=>q.id===v);if(x)delete x.upd;save();draw()},
  sig:(v,k)=>{const u=back(),p=P(),was=p.sig[k]?.s,had=p.prob.find(x=>x.key===k),filled=had&&['goal','act','who','note','check'].some(f=>had[f]);
   p.prob=p.prob.filter(x=>x.key!==k);if(was===v)delete p.sig[k];else{p.sig[k]={s:v,why:p.sig[k]?.why||''};if(v==='yes'){const s=signals(p).find(x=>x.key===k);p.prob.push(newProb(k,s.type,s.title,s.why))}}
   save();draw();if(filled)toast('Punt uit het behandelplan gehaald',u)},

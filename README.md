@@ -19,7 +19,7 @@ Dubbelklik op `index.html`. Er is geen installatie nodig.
 
 ## Een middel toevoegen
 
-Zoek in `js/regels.js` de regel met de juiste groep en zet de stofnaam erbij. Een ACB-score komt achter een dubbele punt, zoals `metoprolol:1`.
+Zoek in `js/regels.js` de regel met de juiste groep en zet de stofnaam erbij. Een ACB-score komt achter een dubbele punt, zoals `metoprolol:1`. Schrijf een combinatiepreparaat met een schuine streep, zoals `paracetamol/codeine:1`. Zo herkent de app dubbele werkzame stoffen.
 
 ## Gegevens
 

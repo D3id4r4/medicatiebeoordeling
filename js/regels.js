@@ -17,8 +17,8 @@ add('che','donepezil,galantamine,rivastigmine');
 add('statine lipid','atorvastatine,fluvastatine,pravastatine,rosuvastatine,simvastatine,ezetimibe/simvastatine,atorvastatine/ezetimibe');
 add('lipid','ezetimibe,bezafibraat,ciprofibraat,gemfibrozil,alirocumab,evolocumab');
 add('ccb','amlodipine,barnidipine,felodipine,lercanidipine,nifedipine:1');
-add('','diltiazem,verapamil,digoxine:1,amiodaron,flecainide,disopyramide:1,ivabradine,hydralazine:1,isosorbidemononitraat:1,isosorbidedinitraat:1,nitroglycerine,spironolacton,eplerenon,triamtereen/hydrochloorthiazide:1');
-add('thiazide','hydrochloorthiazide,chloortalidon:1,indapamide');
+add('','diltiazem,verapamil,digoxine:1,amiodaron,flecainide,disopyramide:1,ivabradine,hydralazine:1,isosorbidemononitraat:1,isosorbidedinitraat:1,nitroglycerine,spironolacton,eplerenon');
+add('thiazide','hydrochloorthiazide,chloortalidon:1,indapamide,triamtereen/hydrochloorthiazide:1');
 add('lis','furosemide:1,bumetanide');
 add('doac','apixaban,dabigatran,edoxaban,rivaroxaban');
 add('vka','acenocoumarol,fenprocoumon');
@@ -41,8 +41,8 @@ add('dpp','sitagliptine,linagliptine,saxagliptine,vildagliptine');
 add('','levothyroxine,prednisolon,prednison:1,hydrocortison (oraal):1,dexamethason,methotrexaat,theofylline:1,loperamide:1');
 add('bis','alendroninezuur,risedroninezuur,ibandroninezuur,zoledroninezuur');
 add('','denosumab,calciumcarbonaat,calciumcarbonaat/colecalciferol,colecalciferol,cyanocobalamine,foliumzuur,ferrofumaraat,lactulose,macrogol');
-add('laba','formoterol,salmeterol,indacaterol');add('lama','tiotropium,glycopyrronium,umeclidinium');
-add('','salbutamol,ipratropium,beclometason (inhalatie),budesonide (inhalatie),fluticason (inhalatie),beclometason/formoterol,budesonide/formoterol,fluticason/salmeterol');
+add('laba','formoterol,salmeterol,indacaterol,beclometason/formoterol,budesonide/formoterol,fluticason/salmeterol');add('lama','tiotropium,glycopyrronium,umeclidinium');
+add('','salbutamol,ipratropium,beclometason (inhalatie),budesonide (inhalatie),fluticason (inhalatie)');
 D.sort((a,b)=>a.n.localeCompare(b.n,'nl'));
 const fold=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 const byName=new Map(D.map(d=>[fold(d.n),d]));
@@ -60,13 +60,20 @@ const num=(v,lo,hi)=>{const s=String(v??'').trim().replace(',','.');if(!/^\d+(\.
 const R={age:[18,120],egfr:[1,200],pols:[20,250],sys:[50,300],dia:[20,200]};
 const val=(p,k)=>num(p[k],...R[k]);
 const info=m=>byName.get(fold(m.n));
+/* Werkzame stoffen uit de naam: 'paracetamol/codeine' bevat er twee. Een toevoeging tussen haakjes telt niet mee. */
+const stoffen=d=>d.n.replace(/ \(.*\)$/,'').split('/');
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' en '+a.at(-1);
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function signals(p){
   const out=[],ms=p.meds.map(m=>({...m,d:info(m)})).filter(m=>m.d),inG=g=>ms.filter(m=>m.d.g.includes(g)),c=k=>p.cond.includes(k);
   const egfr=val(p,'egfr'),pols=val(p,'pols');
   const s=(code,meds,title,why,type)=>out.push({key:code+':'+meds.map(m=>m.id).sort().join('+'),code,meds,title,why,type});
-  for(const g in G){const x=inG(g);if(x.length>1)s('A4',x,'Mogelijke dubbelmedicatie',`${cap(list(x.map(m=>m.n)))} horen bij dezelfde groep: ${G[g]}. Ga na of de combinatie bedoeld is.`,TYPES[2])}
+  const dub=new Map();
+  for(const g in G){const x=inG(g);if(x.length<2)continue;const k=x.map(m=>m.id).join('+');dub.has(k)?dub.get(k).g.push(G[g]):dub.set(k,{x,g:[G[g]]})}
+  for(const{x,g}of dub.values())s('A4',x,'Mogelijke dubbelmedicatie',`${cap(list(x.map(m=>m.n)))} horen bij dezelfde ${g.length>1?'groepen':'groep'}: ${list(g)}. Ga na of de combinatie bedoeld is.`,TYPES[2]);
+  /* Eigen uitbreiding van A4: dezelfde werkzame stof, ook in combinatiepreparaten. Alleen als de groepsregel deze middelen nog niet samen noemt. */
+  for(const st of new Set(ms.flatMap(m=>stoffen(m.d)))){const x=ms.filter(m=>stoffen(m.d).includes(st));
+    if(x.length>1&&!out.some(o=>o.code==='A4'&&x.every(m=>o.meds.includes(m))))s('A4',x,'Mogelijke dubbelmedicatie',`${new Set(x.map(m=>m.d.n)).size===1?`${cap(x[0].d.n)} staat ${x.length} keer in de lijst.`:`${cap(list(x.map(m=>m.n)))} bevatten dezelfde werkzame stof: ${st}.`} Ga na of dit bedoeld is. A4 gaat over middelen uit dezelfde groep; de app past dit ook toe op dezelfde werkzame stof.`,TYPES[2])}
   if(p.val==='ja')inG('benzo').forEach(m=>s('B1',[m],`${cap(m.n)} bij valrisico`,'Benzodiazepinen en verwante slaapmiddelen kunnen de kans op vallen vergroten.',TYPES[3]));
   if(p.cog==='ja'){const x=ms.filter(m=>m.d.acb>0),t=x.reduce((a,m)=>a+m.d.acb,0);if(t>=2)s('C5',x,`Anticholinerge belasting: ACB-score ${t}`,`Opgeteld: ${x.map(m=>m.n+' '+m.d.acb).join(', ')}. De grens is 2 bij achteruitgang van de cognitie, sufheid of een delier.`,TYPES[3])}
   const ras=[...new Set([...inG('ace'),...inG('arb')])];
